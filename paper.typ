@@ -155,7 +155,10 @@ $
 
 Note that where in the matrix semantics, program A denoted the identity matrix, in the CPTP map semantics it denotes the identity function. 
 // 
-We will make the exact sense in which the semantics correspond precise in the course of the paper, but note the intuitive connection for now.
+In general, if a program in _Unitary_ denotes a matrix, then its interpretation in _Circuit_ is to apply that matrix to the density operator as if it were a gate.
+// 
+This is the sense in which the semantics match.
+
 
 The CPTP map semantics of _Circuit_ are more expressive than the matrix semantics of _Unitary_.
 // 
@@ -190,7 +193,7 @@ Whilst these advantages are clear for this concrete example, the technique I pre
 2. For languages produced by this framework, we show:
   1. Each has a normal form 
   2. How to calculate its semantics from the semantics of its input features
-  3. Confluence of semantics when multiple derivations are possible
+  3. Agreement of semantics when multiple derivations are possible
 
 3. An application of this theory to the domain of quantum programming languages. In so doing:
   1. We provide a formalisation of the underlying quantum information theory in lean 
@@ -198,16 +201,14 @@ Whilst these advantages are clear for this concrete example, the technique I pre
 
 All of our major results are mechanised in the lean theorem prover.
 
-= Notation
+= Background & Notation
 
-We shall use $plus.o$ to denote the _coproduct_ of two objects.
+Let us work in a category $cal(C)$ which is locally cartesian closed and has $W$-types.
 // 
-This can be seen as a bifunctor $cal(C) times cal(C)^op -> cal(C)$.
+Let $cal(C)$ also have all finite coproducts, denoted with $plus.o$. 
 // 
-Also important is the copairing operation, written $[-, -]$.
+We will use $[-,-]$ to denote the copairing morphism --- that is, the universal morphism which makes the coproduct diagram commute:
 // 
-This represents the universal morphism making the following diagram commute:
-
 #figure[
   #fl.diagram($
       A hom("r", "->", label:"inl") hom("dr", "->", f, label-side: #left)
@@ -217,6 +218,9 @@ This represents the universal morphism making the following diagram commute:
   $)
 ]
 
+Categories satisfying these conditions are essentially categories for which martin-lof type theory with W-types (but not M-types) can be used as the internal language.
+// 
+One such suitable category would be $omega$-*Set*, as laid out by #cite(<Abbott_Altenkirch_Ghani_2005>, form: "prose").
 
 = Modular Syntax with Containers
 
@@ -268,39 +272,29 @@ There are two holes --- the program to execute first, and the program to execute
 We can represent this diagrammatically, using "\_" for holes:
 // 
 $ \_ ; \_ $
-// 
-Or formally, in lean:
 
-```lean
-structure Container where
-  shape : Type
-  pos : shape -> Type
 
-inductive Seq where | mk : Seq
-
-def Seq : Container := { 
-  shape := Seq 
-  pos _ := Fin 2
-}
-```
-
-== Categorical presentation 
-
-Categorically, we can see containers as a pair of objects.
+Categorically, we represent containers as a pair:
 // 
-The shapes are represented by an object $"Sh" : cal(C)$ of the base category.
+$ "Container" := ("Sh" : cal(C), p : cal(C)_(\/"Sh")) $
 // 
-the positions are defined by a morphism in the slice category $p : cal(C)_(\/"Sh")$.
+As the name implies, $"Sh"$ represents the type of shapes for the container.
 // 
-We can understand $PP$ to be the type of all possible positions in all possible shapes. 
+To understand $p$, we should talk about it's source object.
 // 
-The morphism $p : PP -> "Sh"$ associates with each position a shape --- i.e. it defines which shape a given position is associated with.
+This represents all possible positions across all possible shapes. 
 // 
-Given a concrete shape $s : top -> "Sh"$, the type of positions for that shape is given by a pullback:
+$p$ is the morphism which associates a specific position to its corresponding shape.
+// 
+One way to understand this is let $"src"(p) = Sigma_(s :"Sh"), P s$; that is, as the type of (dependent) pairs of shapes and positions.
+// 
+In this case, $p$ can then be seen as the $"fst"$ function, pulling out the first element of the pair.
+// 
+Given some element $s : "Sh"$ in a context $U$, the type of positions for that shape $P s$ is the pullback along $s$ and $p$:
 
 #figure()[#fl.diagram($
-    PP 
-      hom("r", "<-") 
+    Sigma_(s : S) P s
+      hom("r", "<-", label: #[$chevron.l s, \_ chevron.r$]) 
       hom("d", "->", label: p) 
   & P s    
       hom("d", "->", label: !) 
@@ -355,24 +349,38 @@ our features are now functors over the type of subterms.
 The obvious question to ask is now how to take the _fixed point_ of this functor,
 to generate the AST type. 
 // 
-For a container $C$, this is written $mu C$ and is always guaranteed to exist:
+For a container $C$, this is written $mu C$:
+// 
 $
   mu (S play P) = mu X. Sigma" "s:S, (P s -> X) 
 $
+// 
+We require that this fixpoint is well defined in our category; equivalently, the ambient category must have $W$-types.
+// 
+The characteristic property of the fixpoint is that applying the functor to it does 'essentially nothing'; i.e. for all containers $C$, there exists the following isomorphism:
+
+$
+  mu C iso C (mu C)
+$
+
 
 == Features for a Quantum Programming Language
 
 Our task now is to find a suitable set of syntactic features for quantum programming.
 // 
-We require 3:
+We require three:
 // 
-Sequencing, which we have already seen, as well as unitary application and measurement.
+1. Sequencing
+2. Unitary application 
+3. Measurement
+//
+The sequencing container we have already seen.
 // 
 Unitary application and measurement are both examples of _terminal features._
 // 
 There are no subterms.
 // 
-Instead, there is rather more structure in the constant data instead.
+All the information resides in the constant data instead.
 
 
 We will work in a fixed bit-width setting. 
@@ -391,11 +399,27 @@ Thus, the constant data for measurement is simply $"Fin" n$
 
 The situation for unitary application is similar, but more complicated.
 // 
-First, of course, we must know what gate to apply. 
+First, of course, we must know which gate to apply. 
 // 
-This gate will be itself associated with a size $w$.
+Gates are represented by square unitary matrices, with a size $2^w times 2^w$.
 // 
-We then need an ordered list of $w$ targets, each of which must be a distinct member of $"Fin" n$. 
+We use the standard mathlib representation for matrices, which is as functions from $"Fin" 2^w -> "Fin" 2^w -> X$.
+// 
+It is convenient to work generically over the type of matrix entries $X$.
+// 
+To make the relevant mathematics work, $X$ must be a commutative star ring.
+// 
+The complex numbers satisfy this requirement, as do the integers (with $-^*$ defined as identity).
+// 
+The complex numbers are the most general and natural choice for $X$, but as represented in lean (by cauchy sequences) there is no constructive decision procedure for deciding their equality.
+// 
+The simplest way to handle this is thus to simply avoid making the choice, and to allow any commutative star ring be used.
+// 
+This allows us to use the integers when it is suitable.
+// 
+A better choice might be the algebraic numbers adjoin $i$ --- numbers which can expressed as the root of a polynomial.
+
+Once a gate (of width $w$) has been selected, we require an ordered list of $w$ targets, each of which must be a distinct member of $"Fin" n$. 
 // 
 The simplest way to set this up in lean is as an injective function $"Fin" w -> "Fin" n$.
 // 
@@ -420,7 +444,7 @@ The shapes of the container are the operators of the signature, and the position
 // 
 Extension is a functor, which we can use to form an $F$-algebra.
 // 
-The idea is that we can see extensions into $X$ as expressions over $X$. 
+The idea is that we can see "extensions into $X$" as "expressions over $X$":
 // 
 The functor lets us form syntax over some set of base values.
 // 
@@ -446,20 +470,20 @@ $ "in" : F (mu F) -> mu F $
 
 This is called the _initial algebra_ of $F$.
 // 
-It is initial because for any other model ($alpha : F A -> A$), there is a unique homomorphism $"fold"_alpha$ between the initial algebra and the model.
+It is initial because for any other model ($alpha : F A -> A$), there is a unique homomorphism ($"fold" alpha$) between the initial algebra and the model.
 
 #figure(caption: [Universal property of the initial algebra of a functor])[
   #fl.diagram($
     F (mu F) 
-      hom("d", ->, label: F ("fold"_alpha)) 
+      hom("d", ->, label: F ("fold" alpha)) 
       hom("r", ->, label: "in") 
-    & mu F hom("d", ->, label:"fold"_alpha, label-side: #right)\ 
+    & mu F hom("d", ->, label:"fold" alpha, label-side: #right)\ 
     F A hom("r", ->, label: alpha)
     & A
   $)
 ]
 
-The function $"fold"_alpha : mu F -> A$ is exactly what we need to define a denotational semantics in $A$ for the AST. 
+The function $"fold" alpha : mu F -> A$ is exactly what we need to define a denotational semantics in $A$ for the AST. 
 // 
 Equivalently, we can view $"fold"$ as a higher order function:
 $
@@ -487,7 +511,7 @@ We refer to $iota[alpha, beta]$ as the coproduct model of $alpha$ and $beta$.
 // 
 The coproduct model is easy to define.
 // 
-First, note the following natural isomorphism between the functors $F plus.o G$ and $X -> F X plus.o G X$:
+First, note the following natural isomorphism between the functors $F ":+:" G$ and $X -> F X plus.o G X$:
 $
   iota_A : (F ":+:" G) A iso F A plus.o G A
 $
@@ -592,7 +616,7 @@ In order to discuss semantic subsumption, we required that all the features had 
 // 
 However, the initial motivation of this paper was to exploit the benefits of working in different semantic domains.
 // 
-Thus, we need some way to deal with different semantic domains in a coherent way.
+Thus, we need some way to deal with semantics in different domains in a coherent way.
 // 
 To do this, consider again the two semantics we presented earlier in section 1.
 // 
@@ -605,7 +629,8 @@ $
 We can formulate this as a function,
 // 
 $
-  e : "Gate" n -> "CPTP" n
+  e &: "Gate" n -> "CPTP" n \ 
+  e &=  lambda G. lambda rho. G rho G^dagger
 $
 // 
 and rewrite our CPTP semantics as:
@@ -644,7 +669,7 @@ This is because although gates cleanly embed into choi matrices, the embedding f
 // 
 Gates which differ only by a global phase are mapped to the same choi matrix. 
 // 
-This is not a problem, as it captures an important physical fact.
+This is not a problem, as it captures an important physical fact; that measurement is invariant under global phase.
 // 
 However, it does mean that we in fact need to work with gates quotient global phase.
 
@@ -674,17 +699,16 @@ That is to say, the following diagram commutes:
 
 This is sufficient to show that $e$ forms the desired relation between the two folds.
 //
-This follows from the initiality of $mu F, "in"$ and the universal property of $"fold"$.
+This follows from the initiality of $(mu F, "in")$.
 //
 To see this, we consider the larger diagram in @hom_etc.
 // 
-First, note that the outer square and leftmost cell commute by the definition of the initial algebra.
-// 
+First, note that the outer square and leftmost cell commute by the definition of the initial algebra --- 
 $"fold" alpha$ and $"fold" beta$ form algebra homomorphisms between the initial algebra and $alpha$ and $beta$ respectively.
 // 
 We take as given that the rightmost cell commutes --- that is, that $e$ is an algebra homomorphism between $alpha$ and $beta$.
 // 
-This gives us a second algebra homomorphism from $"in"$ algebra to $beta$.
+This gives us a second algebra homomorphism from $"in"$ algebra to $beta$, formed by composition: $e compose "fold" alpha$.
 // 
 But since $"in"$ is initial, this homomorphism must be equal to the canonical $"fold" beta$.
 // 
@@ -718,9 +742,7 @@ Thus we have that $"fold" beta = e compose "fold" alpha$.
 
 Given a pair of semantic domains $cal(X), cal(Y)$, where one is weaker than the other $(e, p) : cal(X) isWeakerThan.eq cal(Y)$ and a model in one of these, we might like to be able to synthesise a compatible model in the other.
 // 
-In general, this is not possible.
-// 
-In this section, we will present why not.
+In general, this is not possible; in this section, we will discuss why.
 
 
 === From Stronger to Weaker 
@@ -761,22 +783,15 @@ Thus, if possible, we would like to have a _native_ model in $cal(X)$ which does
 
 === From Weaker to Stronger
 
-The same construction can be performed in the opposite direction, but this presents its own set of issues.
+The same construction can be performed in the opposite direction, to generate a stronger model from a weaker one.
 // 
-This corresponds to project from $cal(Y)$ into $cal(X)$. 
+This corresponds to projecting from $cal(Y)$ into $cal(X)$. 
 // 
-However, we have no guarantees about information retention in this direction.
+This does produce a model for which $e$ is a homomorphism.
+// 
+However, we have no guarantees about information retention under projection.
 // 
 Essentially, if $cal(Y)$ contains any additional structure when compared to $cal(X)$, then it is all erased by this projection.
-
-
-We might hope that we could in some sense extend $alpha$ to cover the elements of $cal(Y)$ not in the image of $cal(X)$ under $e$.
-// 
-In other words, there is no single model $beta$ which uniquely completes this diagram.
-//
-And we have little hope of choosing the right $beta$ from the collection.
-// 
-The 'free' model
 
 #figure[
   #fl.diagram($
@@ -796,24 +811,62 @@ Firstly, when $(e,p)$ form a pair of _true_ inverses; that is when $e compose p 
 In this case however, $e, p$ form an isomorphism between $cal(X)$ and $cal(Y)$.
 //
 Therefore, $cal(X)$ is not any simpler than $cal(Y)$.
+// 
+We find it unlikely that this is useful in practise.
 
-The second case where this construction yields a sensible model is when the functor $F$ itself is invariant under $X$.
+
+The second case where this construction yields a sensible model is when the functor $F$ itself is invariant under $X$
 // 
-This corresponds exactly to the terminal features.
+i.e. $F X = A$ for some object $A$.
 // 
-These you can think of as picking out constants in the relevant domain.
+This corresponds exactly to terminal features.
+// 
+$A$ corresponds to a set of constant symbols in the signature of an algebra.
+// 
+A model for such a feature picks out constants for these symbols in the relevant domain.
 // 
 It is possible to take the value one of these constants in $cal(X)$  and use $e$ to choose the corresponding value in $cal(Y)$.
+// 
+Thus, for terminal features, it makes sense to discuss a _weakest_ semantics in which they can be defined, and derive the definitions in all stronger models.
 
-== Coproduct Models
+== Compatibility of Coproduct Models
 
-- model coproduct preserves compatibility
-- Not because it's functorial
-- model coproduct is not a functor
-  - At least, not in any obvious way
-  - Really, its a kind of copairing = universal morphism
-  $->$ Is it a coproduct in the slice?
-$cal(C)_(\/A)$
+Consider a pair of features $F, G : cal(C) -> cal(C)$, and a pair of domains, one weaker than the other $(e, p) : cal(X) isWeakerThan.eq cal(Y)$.
+// 
+Each feature has a model in each domain i.e. 
+
+#grid(columns: (1fr, 1fr), inset: 3pt,
+  $ alpha_F : F cal(X) -> cal(X) $,
+  $ alpha_G : G cal(X) -> cal(X) $,
+  $ beta_F : F cal(Y) -> cal(Y) $,
+  $ beta_G : F cal(Y) -> cal(Y) $,
+)
+
+The $alpha$ models are in $cal(X)$, the $beta$ models are in $cal(Y)$. 
+// 
+In this case, we can form two coproduct models:
+
+$ 
+  iota[alpha_F, alpha_G ] : (F ":+:" G)" "cal(X) -> cal(X) \ \
+  iota[beta_F, beta_G ] : (F ":+:" G)" "cal(Y) -> cal(Y)
+$
+
+Given that the input models are compatible in the suitable way, then the coproduct models are also compatible:
+
+#grid(columns: (1fr, 1fr), inset: 3pt,
+  $ beta_F compose F e = e compose alpha_F $,
+  $ beta_G compose G e = e compose alpha_G $
+)
+
+$
+  iota[beta_F, beta_G ] compose (F ":+:" G) e &= e compose iota[alpha_F, alpha_G ] \
+  &= e compose [alpha_F, alpha_G ] compose iota \
+  & = [e compose alpha_F, e compose alpha_G ] compose iota \
+  & = [beta_F compose F e, beta_G compose G e ] compose iota\
+  & = [beta_F, beta_G] compose [F e, G e] compose iota \
+  & = [beta_F, beta_G] compose iota compose (F ":+:" G) e\
+  & = iota[beta_F, beta_G] compose (F ":+:" G) e\
+$
 
 
-#bibliography("refs.bib")
+#bibliography("refs.bib", style: "association-for-computing-machinery")
