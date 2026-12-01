@@ -82,7 +82,7 @@ TODO: We show some simple subsumption results.
 
 = Introduction
 
-Consider the following two toy programs:
+Consider the following two tiny programs:
 // 
 #grid(columns:(1fr, 1fr), [
 Program A: 
@@ -97,18 +97,18 @@ H 0; H 0; Meas 0
 ])
 
 
-Program A is written in a language called _Unitary,_
+Program A is written in a quantum dialect called _Unitary,_
 which allows us to sequence gate applications.
 // 
-It applies the hadamard gate to qubit 0 twice.
+It applies the Hadamard gate to qubit 0 twice.
 // 
-Program B is written in a language called _Circuit,_ which allows gate applications as well as effectful (i.e. non-recorded) measurement.
+Program B is written in a quantum dialect called _Circuit,_ which allows gate applications as well as effectful (i.e. non-recorded) measurement.
 // 
-It also applies the hadamard gate to qubit 0 twice, but then measures qubit 0.
+It also applies the Hadamard gate to qubit 0 twice, and then measures qubit 0.
 // 
 Every _Unitary_ program is also a valid _Circuit_ program --- _Circuit_ syntactically subsumes _Unitary._
 // 
-Conveniently, the semantics also matches up, in the sense that the semantics of a program in _Unitary_ matches (in some sense) its semantics when interpreted as a program in _Circuit._
+Conveniently, the semantics also match up, in the sense that the behaviour of a program in _Unitary_ is equivalent (in some sense) to its behaviour when interpreted as a program in _Circuit._
 // 
 To be specific, we can give the semantics of _Unitary_ concretely, in terms of a matrix:
 
@@ -129,11 +129,11 @@ $
 $
 
 
-However, when we introduce measurement to our language, things become slightly more complex.
+However, when we introduce measurement, things become slightly more complex.
 // 
 We require a richer representation to handle the multiple possible outcomes of measurement.
 // 
-We can give a semantics as a completely positive trace-preserving (CPTP) map on density operators:
+We can define a semantics as a completely positive trace-preserving (CPTP) map on density operators:
 $
   "Circ"_n (C) &:= &&C; C | G arrow(x) | M x\ \
   "Circ"_n [|-|] &: &&CC^(2^n times 2 ^n) -> CC^(2^n times 2 ^n)\
@@ -144,7 +144,7 @@ $
   "Circ"_n [| M x|] &:= &&lambda rho . sum_(i in "t", "f") P_i rho P_i^dagger 
 $
 
-We can use this to write down functions that represents the semantics of both Program A and Program B:
+We can use this to write down functions that represent the semantics of both Program A and Program B:
 $
   [| "Prog. A" |] &= lambda rho . (H(H rho H^dagger)H^dagger) 
   = lambda rho. rho \ 
@@ -153,11 +153,11 @@ $
   &= lambda rho. sum_(i in "t", "f") P_i rho P_i^dagger
 $
 
-Note that where in the matrix semantics, program A denoted the identity matrix, in the CPTP map semantics it denotes the identity function. 
+Note that where, in the matrix semantics, program A denoted the identity matrix, in the CPTP map semantics it denotes the identity _function_. 
 // 
 In general, if a program in _Unitary_ denotes a matrix, then its interpretation in _Circuit_ is to apply that matrix to the density operator as if it were a gate.
 // 
-This is the sense in which the semantics match.
+This is the sense in which the semantics correspond..
 
 
 The CPTP map semantics of _Circuit_ are more expressive than the matrix semantics of _Unitary_.
@@ -177,16 +177,18 @@ This represents a quadratic slowdown, compared to checking in _Unitary._
 // 
 However, the semantics of the two languages are compatible in such a way that if we know that a given pair of programs are equivalent in _Unitary,_ then we know that the corresponding pair of _Circuit_ programs must also be equivalent.
 
-The purpose of this work is to formalise the intuitions I have just alluded to --- that _Unitary_ is somehow _embedded_ into _Circuit_ in a sensible way --- and then exploit this fact to derive faster judgements of program equality.
+The purpose of this work is to formalise the intuitions we have just alluded to --- that _Unitary_ is somehow _embedded_ into _Circuit_ in a sensible way --- and then exploit this fact to derive faster judgements of program equality.
 // 
 This is the most obvious material benefit, but there are others.
 // 
-The way in which we formalise this leads to a natural notion of _deriving_ semantics --- meaning that we do not need to re-define the semantics of unitary applications for each language we wish to include them in.
+The way in which we formalise this correspondence leads to a natural notion of _deriving_ semantics --- meaning that we do not need to re-define the semantics of unitary applications for each language we wish to include them in.
 // 
-Whilst these advantages are clear for this concrete example, the technique I present can be generalised to more complex languages and other semantic domains.
+Whilst these advantages are clear for this concrete example in quantum programming dialects, the technique I present can be generalised to more complex languages and other semantic domains.
 
 
 == Contributions:
+
+The contributions of this paper are as follows:
 
 1. A framework for constructing modular syntax, based on _Data Types a la Carte_ @dtalc and _containers_ @Abbott_Altenkirch_Ghani_2005
 
@@ -197,9 +199,10 @@ Whilst these advantages are clear for this concrete example, the technique I pre
 
 3. An application of this theory to the domain of quantum programming languages. In so doing:
   1. We provide a formalisation of the underlying quantum information theory in lean 
-  2. We show a practical application of this framework to use in verified optimisation or program rewriting.
+  2. We show a practical application of our framework to use in verified optimisation or program rewriting.
 
-All of our major results are mechanised in the lean theorem prover.
+All of our major results are mechanised in Lean 4 lean theorem prover.
+(Provide github link or Zenodo link here.)
 
 = Background & Notation
 
